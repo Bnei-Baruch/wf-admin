@@ -278,7 +278,7 @@ class FilesView extends Component {
         let l = (<Loader size='mini' active inline />);
 
         let files_data = files.map((data) => {
-            const {media_id, file_name, label_id, extra, uid, wfstatus} = data;
+            const {media_id, file_name, label_id, extra, uid, parts, wfstatus} = data;
             let duration = toHms(extra.format.duration)
             let name = wfstatus?.removed ? <div>{l}&nbsp;&nbsp;&nbsp;{file_name}</div> : file_name;
             let href = `${MDB_UNIT_URL}/${extra.unit_id}`;
@@ -301,6 +301,7 @@ class FilesView extends Component {
                     <Table.Cell>{duration}</Table.Cell>
                     <Table.Cell onClick={(e) => e.stopPropagation()}>{label_cell}</Table.Cell>
                     <Table.Cell>{link}</Table.Cell>
+                    <Table.Cell>{parts}</Table.Cell>
                     <Table.Cell>{name}</Table.Cell>
                     <Table.Cell>{time}</Table.Cell>
                     <Table.Cell>{notes}</Table.Cell>
@@ -416,6 +417,7 @@ class FilesView extends Component {
                             <Table.HeaderCell width={1}>Duration</Table.HeaderCell>
                             <Table.HeaderCell width={1}>Label ID</Table.HeaderCell>
                             <Table.HeaderCell width={1}>UID</Table.HeaderCell>
+                            <Table.HeaderCell width={1}>Parts</Table.HeaderCell>
                             <Table.HeaderCell width={3}>File Name</Table.HeaderCell>
                             <Table.HeaderCell width={2}>Date</Table.HeaderCell>
                             <Table.HeaderCell width={5}>Notes</Table.HeaderCell>
