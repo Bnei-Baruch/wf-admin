@@ -1,5 +1,5 @@
 import React, {Component} from 'react';
-import {getData, getUnits, putData, MDB_FINDSHA, MDB_UNIT_URL, toHms, WFSRV_BACKEND,
+import {getData, getUnits, putData, MDB_FINDSHA, MDB_UNIT_URL, toHms, WFSRV_BACKEND, WFDB_BACKEND,
     mdbUpload, findMdbFile, newMediaUnit, insertFile} from '../../shared/tools';
 import {
     Segment,
@@ -49,6 +49,11 @@ class FilesView extends Component {
         label_query: "",
         label_checking: false,
         saving: false,
+        // Edit modal for the selected file (parts / notes)
+        edit_open: false,
+        edit_parts: 1,
+        edit_notes: "",
+        edit_saving: false,
     };
 
     componentWillUnmount() {
@@ -119,6 +124,29 @@ class FilesView extends Component {
         delete filters[f];
         const value = f === "date" ? null : "";
         this.setState({filters, [f]: value, page: 0}, () => {
+            this.getFiles();
+        });
+    };
+
+    openEdit = () => {
+        const {file_data} = this.state;
+        this.setState({edit_open: true, edit_parts: file_data.line?.parts_count || 1,
+            edit_notes: file_data.extra?.notes || "", edit_saving: false});
+    };
+
+    closeEdit = () => {
+        this.setState({edit_open: false, edit_saving: false});
+    };
+
+    saveEdit = () => {
+        const {file_data, edit_parts, edit_notes} = this.state;
+        const data = {...file_data,
+            line: {...(file_data.line || {}), parts_count: edit_parts},
+            extra: {...(file_data.extra || {}), notes: edit_notes}};
+        this.setState({edit_saving: true});
+        putData(`${WFDB_BACKEND}/media/${data.media_id}`, data, (cb) => {
+            console.log(":: MediaApp - update media: ", cb);
+            this.setState({file_data: data, edit_open: false, edit_saving: false});
             this.getFiles();
         });
     };
@@ -265,7 +293,8 @@ class FilesView extends Component {
     };
 
     render() {
-        const {files, source, page, date, uid, label_id} = this.state;
+        const {files, source, page, date, uid, label_id, active} = this.state;
+        const {edit_open, edit_parts, edit_notes, edit_saving} = this.state;
         const {modal_open, modal_label_id, cassette, parts_count, description, labels, selected_label,
             label_loading, label_query, label_checking, saving} = this.state;
 
@@ -278,7 +307,8 @@ class FilesView extends Component {
         let l = (<Loader size='mini' active inline />);
 
         let files_data = files.map((data) => {
-            const {media_id, file_name, label_id, extra, uid, parts, wfstatus} = data;
+            const {media_id, file_name, label_id, extra, uid, wfstatus} = data;
+            const parts_count = data.line?.parts_count;
             let duration = toHms(extra.format.duration)
             let name = wfstatus?.removed ? <div>{l}&nbsp;&nbsp;&nbsp;{file_name}</div> : file_name;
             let href = `${MDB_UNIT_URL}/${extra.unit_id}`;
@@ -301,7 +331,7 @@ class FilesView extends Component {
                     <Table.Cell>{duration}</Table.Cell>
                     <Table.Cell onClick={(e) => e.stopPropagation()}>{label_cell}</Table.Cell>
                     <Table.Cell>{link}</Table.Cell>
-                    <Table.Cell>{parts}</Table.Cell>
+                    <Table.Cell>{parts_count}</Table.Cell>
                     <Table.Cell>{name}</Table.Cell>
                     <Table.Cell>{time}</Table.Cell>
                     <Table.Cell>{notes}</Table.Cell>
@@ -375,6 +405,42 @@ class FilesView extends Component {
                                    size='tiny'
                                    mountNode={document.getElementById("ltr-modal-mount")}>
                                 <MediaPlayer player={this.getPlayer} source={source} type='video/mp4'/>
+                            </Modal>
+                        </Menu.Item>
+                        <Menu.Item>
+                            <Button color='blue' icon='edit' disabled={!active} onClick={this.openEdit}/>
+                            <Modal open={edit_open}
+                                   onClose={this.closeEdit}
+                                   closeOnDimmerClick={false}
+                                   size='tiny'
+                                   closeIcon="close"
+                                   mountNode={document.getElementById("ltr-modal-mount")}>
+                                <Modal.Header>Edit</Modal.Header>
+                                <Modal.Content>
+                                    <Form>
+                                        <Form.Field width={4}>
+                                            <label>Parts</label>
+                                            <Select
+                                                fluid
+                                                options={[1, 2, 3, 4].map(n => ({key: n, value: n, text: n}))}
+                                                value={edit_parts}
+                                                onChange={(e, {value}) => this.setState({edit_parts: value})}
+                                            />
+                                        </Form.Field>
+                                        <Form.Field>
+                                            <label>Notes</label>
+                                            <TextArea
+                                                placeholder='Notes...'
+                                                value={edit_notes}
+                                                onChange={(e, {value}) => this.setState({edit_notes: value})}
+                                            />
+                                        </Form.Field>
+                                    </Form>
+                                </Modal.Content>
+                                <Modal.Actions>
+                                    <Button onClick={this.closeEdit} disabled={edit_saving}>Cancel</Button>
+                                    <Button positive loading={edit_saving} disabled={edit_saving} onClick={this.saveEdit}>Save</Button>
+                                </Modal.Actions>
                             </Modal>
                         </Menu.Item>
                         <Menu.Item>
