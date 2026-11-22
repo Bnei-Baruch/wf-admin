@@ -42,6 +42,7 @@ class FilesView extends Component {
         modal_label_id: "",
         cassette: true,
         parts_count: 1,
+        mof: "O",
         description: "",
         labels: [],
         selected_label: null,
@@ -52,6 +53,7 @@ class FilesView extends Component {
         // Edit modal for the selected file (parts / notes)
         edit_open: false,
         edit_parts: 1,
+        edit_mof: "O",
         edit_notes: "",
         edit_saving: false,
     };
@@ -130,7 +132,7 @@ class FilesView extends Component {
 
     openEdit = () => {
         const {file_data} = this.state;
-        this.setState({edit_open: true, edit_parts: file_data.line?.parts_count || 1,
+        this.setState({edit_open: true, edit_parts: file_data.line?.parts_count || 1, edit_mof: file_data.line?.mof || "O",
             edit_notes: file_data.extra?.notes || "", edit_saving: false});
     };
 
@@ -139,9 +141,9 @@ class FilesView extends Component {
     };
 
     saveEdit = () => {
-        const {file_data, edit_parts, edit_notes} = this.state;
+        const {file_data, edit_parts, edit_mof, edit_notes} = this.state;
         const data = {...file_data,
-            line: {...(file_data.line || {}), parts_count: edit_parts},
+            line: {...(file_data.line || {}), parts_count: edit_parts, mof: edit_mof},
             extra: {...(file_data.extra || {}), notes: edit_notes}};
         this.setState({edit_saving: true});
         putData(`${WFDB_BACKEND}/media/${data.media_id}`, data, (cb) => {
@@ -188,7 +190,7 @@ class FilesView extends Component {
                     } else {
                         // File passed all checks and does not exist yet - ask for metadata
                         console.log(":: MediaApp - new file, open modal: ", file_data);
-                        this.setState({upload_data: file_data, modal_open: true, modal_label_id: "", cassette: true, parts_count: 1,
+                        this.setState({upload_data: file_data, modal_open: true, modal_label_id: "", cassette: true, parts_count: 1, mof: "O",
                             description: "", selected_label: null, labels: [], label_query: ""});
                     }
                 });
@@ -223,7 +225,7 @@ class FilesView extends Component {
 
     closeModal = () => {
         clearTimeout(this.searchTimer);
-        this.setState({modal_open: false, upload_data: null, modal_label_id: "", cassette: false, parts_count: 1,
+        this.setState({modal_open: false, upload_data: null, modal_label_id: "", cassette: false, parts_count: 1, mof: "O",
             description: "", selected_label: null, labels: [], label_query: "", label_loading: false,
             saving: false});
     };
@@ -255,9 +257,10 @@ class FilesView extends Component {
     //   4. link file to the unit - PUT rest/files/:id/
     // Resulting ids go to extra, unit_uid is duplicated into the root uid.
     applyMedia = async () => {
-        let {upload_data: file_data, modal_label_id, cassette, selected_label, description, parts_count} = this.state;
+        let {upload_data: file_data, modal_label_id, cassette, selected_label, description, parts_count, mof} = this.state;
         file_data.label_id = modal_label_id;
         file_data.parts_count = parts_count;
+        file_data.mof = mof;
         file_data.label = selected_label;
         file_data.description = description;
         file_data.wfstatus = {...(file_data.wfstatus || {}), cassette};
@@ -294,8 +297,8 @@ class FilesView extends Component {
 
     render() {
         const {files, source, page, date, uid, label_id, active} = this.state;
-        const {edit_open, edit_parts, edit_notes, edit_saving} = this.state;
-        const {modal_open, modal_label_id, cassette, parts_count, description, labels, selected_label,
+        const {edit_open, edit_parts, edit_mof, edit_notes, edit_saving} = this.state;
+        const {modal_open, modal_label_id, cassette, parts_count, mof, description, labels, selected_label,
             label_loading, label_query, label_checking, saving} = this.state;
 
         let label_options = labels.map(this.labelOption);
@@ -309,6 +312,7 @@ class FilesView extends Component {
         let files_data = files.map((data) => {
             const {media_id, file_name, label_id, extra, uid, wfstatus} = data;
             const parts_count = data.line?.parts_count;
+            const mof = data.line?.mof;
             let duration = toHms(extra.format.duration)
             let name = wfstatus?.removed ? <div>{l}&nbsp;&nbsp;&nbsp;{file_name}</div> : file_name;
             let href = `${MDB_UNIT_URL}/${extra.unit_id}`;
@@ -332,6 +336,7 @@ class FilesView extends Component {
                     <Table.Cell onClick={(e) => e.stopPropagation()}>{label_cell}</Table.Cell>
                     <Table.Cell>{link}</Table.Cell>
                     <Table.Cell>{parts_count}</Table.Cell>
+                    <Table.Cell>{mof}</Table.Cell>
                     <Table.Cell>{name}</Table.Cell>
                     <Table.Cell>{time}</Table.Cell>
                     <Table.Cell>{notes}</Table.Cell>
@@ -373,6 +378,15 @@ class FilesView extends Component {
                                     options={[1, 2, 3, 4].map(n => ({key: n, value: n, text: `Parts: ${n}`}))}
                                     value={parts_count}
                                     onChange={(e, {value}) => this.setState({parts_count: value})}
+                                />
+                            </Grid.Column>
+                            <Grid.Column width={3}>
+                                <Select
+                                    fluid
+                                    title='M/O'
+                                    options={["O", "M"].map(v => ({key: v, value: v, text: v}))}
+                                    value={mof}
+                                    onChange={(e, {value}) => this.setState({mof: value})}
                                 />
                             </Grid.Column>
                             <Grid.Column>
@@ -418,15 +432,26 @@ class FilesView extends Component {
                                 <Modal.Header>Edit</Modal.Header>
                                 <Modal.Content>
                                     <Form>
-                                        <Form.Field width={4}>
-                                            <label>Parts</label>
-                                            <Select
-                                                fluid
-                                                options={[1, 2, 3, 4].map(n => ({key: n, value: n, text: n}))}
-                                                value={edit_parts}
-                                                onChange={(e, {value}) => this.setState({edit_parts: value})}
-                                            />
-                                        </Form.Field>
+                                        <Form.Group>
+                                            <Form.Field width={4}>
+                                                <label>Parts</label>
+                                                <Select
+                                                    fluid
+                                                    options={[1, 2, 3, 4].map(n => ({key: n, value: n, text: n}))}
+                                                    value={edit_parts}
+                                                    onChange={(e, {value}) => this.setState({edit_parts: value})}
+                                                />
+                                            </Form.Field>
+                                            <Form.Field width={4}>
+                                                <label>Mof</label>
+                                                <Select
+                                                    fluid
+                                                    options={["O", "M"].map(v => ({key: v, value: v, text: v}))}
+                                                    value={edit_mof}
+                                                    onChange={(e, {value}) => this.setState({edit_mof: value})}
+                                                />
+                                            </Form.Field>
+                                        </Form.Group>
                                         <Form.Field>
                                             <label>Notes</label>
                                             <TextArea
@@ -484,6 +509,7 @@ class FilesView extends Component {
                             <Table.HeaderCell width={1}>Label ID</Table.HeaderCell>
                             <Table.HeaderCell width={1}>UID</Table.HeaderCell>
                             <Table.HeaderCell width={1}>Parts</Table.HeaderCell>
+                            <Table.HeaderCell width={1}>Mof</Table.HeaderCell>
                             <Table.HeaderCell width={3}>File Name</Table.HeaderCell>
                             <Table.HeaderCell width={2}>Date</Table.HeaderCell>
                             <Table.HeaderCell width={5}>Notes</Table.HeaderCell>
@@ -495,7 +521,7 @@ class FilesView extends Component {
                     </Table.Body>
                     <Table.Footer fullWidth>
                         <Table.Row>
-                            <Table.HeaderCell colSpan='6' textAlign='center'>
+                            <Table.HeaderCell colSpan='8' textAlign='center'>
                                 <Button.Group>
                                     <Button basic disabled={page === 0}
                                             onClick={() => this.getFiles(page - 20)}>
