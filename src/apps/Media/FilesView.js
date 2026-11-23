@@ -31,6 +31,7 @@ class FilesView extends Component {
         files: [],
         filters: {},
         page: 0,
+        page_size: 20,
         source: "",
         date: null,
         uid: "",
@@ -58,19 +59,36 @@ class FilesView extends Component {
         edit_saving: false,
     };
 
+    tableBox = React.createRef();
+    pagerBox = React.createRef();
+
     componentWillUnmount() {
         clearTimeout(this.searchTimer);
+        window.removeEventListener('resize', this.fitTable);
     };
 
     componentDidMount() {
         this.getFiles();
+        this.fitTable();
+        window.addEventListener('resize', this.fitTable);
+    };
+
+    // Stretch the table box down to the bottom of the window, leaving room for the
+    // pagination bar below it, so the table scrolls inside its own box and the page
+    // itself does not scroll
+    fitTable = () => {
+        const box = this.tableBox.current;
+        if(!box) return;
+        const top = box.getBoundingClientRect().top;
+        const pager = this.pagerBox.current ? this.pagerBox.current.offsetHeight : 0;
+        this.setState({table_height: Math.max(window.innerHeight - top - pager - 15, 200)});
     };
 
     getFiles = (offset) => {
-        const {filters, page} = this.state;
+        const {filters, page, page_size} = this.state;
         offset = offset < 0 ? 0 : offset !== undefined ? offset : page;
         const query = Object.keys(filters).map(f => f + "=" + filters[f]);
-        let path = Object.keys(filters).length === 0 ? `media/kv?limit=20&offset=${offset}` : `media/kv?limit=20&offset=${offset}&` + query.join('&');
+        let path = Object.keys(filters).length === 0 ? `media/kv?limit=${page_size}&offset=${offset}` : `media/kv?limit=${page_size}&offset=${offset}&` + query.join('&');
 
         getData(path, files => {
             console.log(files)
@@ -296,7 +314,7 @@ class FilesView extends Component {
     };
 
     render() {
-        const {files, source, page, date, uid, label_id, active} = this.state;
+        const {files, source, page, page_size, date, uid, label_id, active, table_height} = this.state;
         const {edit_open, edit_parts, edit_mof, edit_notes, edit_saving} = this.state;
         const {modal_open, modal_label_id, cassette, parts_count, mof, description, labels, selected_label,
             label_loading, label_query, label_checking, saving} = this.state;
@@ -502,41 +520,48 @@ class FilesView extends Component {
                         </Menu.Menu>
                     </Menu>
                 </Message>
-                <Table selectable compact='very' basic size='small' structured>
-                    <Table.Header>
-                        <Table.Row className='table_header'>
-                            <Table.HeaderCell width={1}>Duration</Table.HeaderCell>
-                            <Table.HeaderCell width={1}>Label ID</Table.HeaderCell>
-                            <Table.HeaderCell width={1}>UID</Table.HeaderCell>
-                            <Table.HeaderCell width={1}>Parts</Table.HeaderCell>
-                            <Table.HeaderCell width={1}>Mof</Table.HeaderCell>
-                            <Table.HeaderCell width={3}>File Name</Table.HeaderCell>
-                            <Table.HeaderCell width={2}>Date</Table.HeaderCell>
-                            <Table.HeaderCell width={5}>Notes</Table.HeaderCell>
-                        </Table.Row>
-                    </Table.Header>
-
-                    <Table.Body>
-                        {files_data}
-                    </Table.Body>
-                    <Table.Footer fullWidth>
-                        <Table.Row>
-                            <Table.HeaderCell colSpan='8' textAlign='center'>
-                                <Button.Group>
-                                    <Button basic disabled={page === 0}
-                                            onClick={() => this.getFiles(page - 20)}>
-                                        <Icon name='left chevron' />
-                                    </Button>
-                                    <Button basic>{page}-{page + files.length}</Button>
-                                    <Button basic disabled={files.length < 20}
-                                            onClick={() => this.getFiles(page + 20)}>
-                                        <Icon name='right chevron' />
-                                    </Button>
-                                </Button.Group>
-                            </Table.HeaderCell>
-                        </Table.Row>
-                    </Table.Footer>
-                </Table>
+                <div ref={this.tableBox} className='media_table_scroll' style={{maxHeight: table_height}}>
+                    <Table selectable compact='very' basic size='small' structured>
+                        <Table.Header>
+                            <Table.Row className='table_header'>
+                                <Table.HeaderCell width={1}>Duration</Table.HeaderCell>
+                                <Table.HeaderCell width={1}>Label ID</Table.HeaderCell>
+                                <Table.HeaderCell width={1}>UID</Table.HeaderCell>
+                                <Table.HeaderCell width={1}>Parts</Table.HeaderCell>
+                                <Table.HeaderCell width={1}>Mof</Table.HeaderCell>
+                                <Table.HeaderCell width={3}>File Name</Table.HeaderCell>
+                                <Table.HeaderCell width={2}>Date</Table.HeaderCell>
+                                <Table.HeaderCell width={5}>Notes</Table.HeaderCell>
+                            </Table.Row>
+                        </Table.Header>
+    
+                        <Table.Body>
+                            {files_data}
+                        </Table.Body>
+                    </Table>
+                </div>
+                <div ref={this.pagerBox} className='media_table_pager'>
+                    <Button.Group>
+                        <Button basic disabled={page === 0}
+                                onClick={() => this.getFiles(page - page_size)}>
+                            <Icon name='left chevron' />
+                        </Button>
+                        <Button basic>{page}-{page + files.length}</Button>
+                        <Button basic disabled={files.length < page_size}
+                                onClick={() => this.getFiles(page + page_size)}>
+                            <Icon name='right chevron' />
+                        </Button>
+                    </Button.Group>
+                    &nbsp;&nbsp;
+                    <Select
+                        compact
+                        upward
+                        title='Rows per page'
+                        options={[20, 50, 100].map(n => ({key: n, value: n, text: n}))}
+                        value={page_size}
+                        onChange={(e, {value}) => this.setState({page_size: value, page: 0}, () => this.getFiles(0))}
+                    />
+                </div>
             </Segment>
         );
     }

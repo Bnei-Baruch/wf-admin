@@ -44,3 +44,20 @@
 .wfdb_app .ui.table thead th {
     padding: .2em .3em;
 }
+
+/* MediaApp files table: scrolls inside its own box, header stays visible */
+.wfdb_app .media_table_scroll {
+    overflow-y: auto;
+}
+
+.wfdb_app .media_table_scroll .ui.table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: #dad4c1;
+}
+
+.wfdb_app .media_table_pager {
+    text-align: center;
+    padding-top: 8px;
+}
