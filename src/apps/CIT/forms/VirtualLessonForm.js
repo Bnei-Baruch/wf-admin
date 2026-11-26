@@ -59,6 +59,20 @@ class VirtualLessonForm extends BaseForm {
     };
   }
 
+  getInitialState(props) {
+    // `episode` is dropped on save, so an existing line only carries `number`.
+    // Seed the episode field from it, otherwise the form shows the default (1).
+    const { metadata } = props;
+    const hasEpisode = metadata.episode !== undefined && metadata.episode !== null && metadata.episode !== '';
+    if (!hasEpisode && Number.isInteger(metadata.number) && metadata.number > 0) {
+      return super.getInitialState({
+        ...props,
+        metadata: { ...metadata, episode: String(metadata.number) },
+      });
+    }
+    return super.getInitialState(props);
+  }
+
   cleanData(data) {
     // The number typed in this form is kept in `episode` (it becomes _nXX in the name),
     // but BaseForm.cleanData drops `episode` for most content types and wfdb/MDB read `number`.
