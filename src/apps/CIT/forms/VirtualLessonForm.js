@@ -59,6 +59,16 @@ class VirtualLessonForm extends BaseForm {
     };
   }
 
+  cleanData(data) {
+    // The number typed in this form is kept in `episode` (it becomes _nXX in the name),
+    // but BaseForm.cleanData drops `episode` for most content types and wfdb/MDB read `number`.
+    const episodeNumber = Number.parseInt(data.episode, 10);
+    if (!Number.isNaN(episodeNumber)) {
+      data.number = episodeNumber; // eslint-disable-line no-param-reassign
+    }
+    return super.cleanData(data);
+  }
+
   // eslint-disable-next-line class-methods-use-this
   renderHeader() {
     return <Header as="h2" color="blue">פרטי השיעור</Header>;
